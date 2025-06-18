@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Chat Room</title>
+  <style>
+    body {
+      background: #f5f7fa;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+    #chat-container {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      width: 400px;
+      max-width: 90vw;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    #chat-title {
+      text-align: center;
+      font-size: 1.5em;
+      color: #2d3748;
+      margin-bottom: 4px;
+    }
+    #client-count {
+      text-align: center;
+      color: #4a5568;
+      margin-bottom: 8px;
+      font-size: 1em;
+    }
+    #chat {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      height: 300px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: #f9fafb;
+      font-size: 1em;
+    }
+    #chat li {
+      margin: 8px 0;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: #edf2f7;
+      color: #2d3748;
+      word-break: break-word;
+    }
+    #input-row {
+      display: flex;
+      gap: 8px;
+    }
+    #msg {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 1em;
+    }
+    #send-btn, #clear-btn {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      background: #4299e1;
+      color: #fff;
+      font-size: 1em;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #send-btn:hover, #clear-btn:hover {
+      background: #2b6cb0;
+    }
+    #clear-btn {
+      background: #e53e3e;
+      margin-left: 8px;
+    }
+    #clear-btn:hover {
+      background: #b91c1c;
+    }
+  </style>
+</head>
+<body>
+  <div id="chat-container">
+    <div id="chat-title">Welcome to the Chat Room</div>
+    <div id="client-count">Connected users: 1</div>
+    <ul id="chat"></ul>
+    <div id="input-row">
+      <input id="msg" placeholder="Type your message..." autocomplete="off" />
+      <button id="send-btn" onclick="sendMsg()">Send</button>
+      <button id="clear-btn" onclick="clearChat()">Clear</button>
+    </div>
+  </div>
+  <script>
+    let username = '';
+    while (!username) {
+      username = prompt('Enter your username:');
+    }
+
+    const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+
+      // Handle client count
+      if (msg.action === 'clientCount') {
+        document.getElementById('client-count').textContent = `Connected users: ${msg.count}`;
+        return;
+      }
+
+      // Handle clear action
+      if (msg.action === 'clear') {
+        document.getElementById('chat').innerHTML = '';
+        return;
+      }
+
+      if (msg.user && msg.text && msg.timestamp) {
+        const li = document.createElement('li');
+        li.textContent = `${msg.user} [${msg.timestamp}]: ${msg.text}`;
+        document.getElementById('chat').appendChild(li);
+
+        // Scroll to bottom
+        document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
+
+        // Keep only the last 15 messages in the UI
+        const chatList = document.getElementById('chat');
+        while (chatList.children.length > 15) {
+          chatList.removeChild(chatList.firstChild);
+        }
+      }
+    };
+
+    function sendMsg() {
+      const val = document.getElementById('msg').value.trim();
+      if (!val) return;
+      ws.send(JSON.stringify({ user: username, text: val }));
+      document.getElementById('msg').value = '';
+    }
+
+    function clearChat() {
+      ws.send(JSON.stringify({ action: 'clear' }));
+    }
+
+    // Allow Enter to send message
+    document.getElementById('msg').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        sendMsg();
+      }
+    });
+  </script>
+</body>
+</html>
